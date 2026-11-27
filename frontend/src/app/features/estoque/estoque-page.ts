@@ -6,16 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { EmptyState } from '../../shared/ui/empty-state';
 
-type Lot = {
-  id: string;
-  ingredient: string;
-  category: string;
-  brand: string;
-  lot: string;
-  expiresAt: string;
-  quantity: number;
-  unit: string;
-};
+import { Stock } from './stock';
 
 @Component({
   standalone: true,
@@ -110,7 +101,7 @@ export class EstoquePage {
 
   openEntry(initial = ''): void {
     this.notice.set('');
-    const names = [...new Set([...this.catalog, ...this.lots.map(lot => lot.ingredient)])];
+    const names = [...new Set([...this.catalog, ...this.stock.lots().map(lot => lot.ingredient)])];
     this.dialog.open<boolean>(EntryDialog, {
       data: { initial, names },
       ariaLabelledBy: 'entry-title',
@@ -126,13 +117,7 @@ export class EstoquePage {
     });
   }
 
-  readonly lots: Lot[] = [
-    { id: 'lot-2515-a', ingredient: 'Farinha de trigo', category: 'Farinhas', brand: 'Dona Benta', lot: '2515', expiresAt: '2026-12-08', quantity: 8, unit: 'kg' },
-    { id: 'lot-2515-b', ingredient: 'Farinha de trigo', category: 'Farinhas', brand: 'Anaconda', lot: 'A9031', expiresAt: '2027-01-16', quantity: 25, unit: 'kg' },
-    { id: 'lot-4390', ingredient: 'Chocolate em gotas', category: 'Chocolates', brand: 'Sicao', lot: '4390', expiresAt: '2026-12-19', quantity: 6, unit: 'kg' },
-    { id: 'lot-8802', ingredient: 'Fermento biológico seco', category: 'Fermentos', brand: 'Fleischmann', lot: '8802', expiresAt: '2027-03-12', quantity: 1.5, unit: 'kg' },
-    { id: 'lot-2218', ingredient: 'Açúcar refinado', category: 'Açúcares', brand: 'União', lot: '2218', expiresAt: '2027-02-08', quantity: 15, unit: 'kg' },
-  ];
+  readonly stock = inject(Stock);
 
   readonly visibleLots = computed(() => {
     const query = this.query().trim().toLocaleLowerCase('pt-BR');
@@ -140,7 +125,7 @@ export class EstoquePage {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    return [...this.lots, ...this.store.entries()]
+    return this.stock.lots()
       .filter((lot) => {
         const searchable = `${lot.ingredient} ${lot.brand} ${lot.lot}`.toLocaleLowerCase('pt-BR');
         const expiry = new Date(`${lot.expiresAt}T00:00:00`);
