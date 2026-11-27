@@ -1,0 +1,20 @@
+<h2 id="entry-title" class="mb-6 text-2xl font-semibold">Registrar entrada</h2>
+<form [formGroup]="form" (ngSubmit)="save()" ngNativeValidate class="grid gap-4">
+  <label>Ingrediente<input required formControlName="ingredient" list="entry-names" placeholder="Busque ou digite um novo ingrediente"></label>
+  <datalist id="entry-names">@for (name of data.names; track name) { <option [value]="name"></option> }</datalist>
+  <label>Marca<input required formControlName="brand"></label>
+  <label>Lote<input required formControlName="lot"></label>
+  <label>Data da entrada<input type="date" required formControlName="receivedOn"></label>
+  <label>Validade<input type="date" required formControlName="expiresAt"></label>
+  <label>Quantidade de embalagens<input type="number" required min="1" step="1" formControlName="packages"></label>
+  <div class="grid grid-cols-2 gap-3">
+    <label>Conteúdo por embalagem<input type="number" required min="0.001" step="0.001" formControlName="packageSize"></label>
+    <label>Unidade<select formControlName="unit"><option>kg</option><option>L</option><option>un</option></select></label>
+  </div>
+  <label>Valor total pago (R$, opcional)<input type="number" min="0" step="0.01" formControlName="totalCost"></label>
+  @if (error()) { <p role="alert" class="text-danger">{{ error() }}</p> }
+  <div class="flex justify-end gap-4">
+    <button type="button" (click)="dialog.close()" class="rounded-xl px-4 py-3 hover:bg-canvas">Cancelar</button>
+    <button class="rounded-xl bg-accent px-4 py-3 text-on-accent">Salvar entrada</button>
+  </div>
+</form>

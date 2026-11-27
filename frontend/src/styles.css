@@ -1,5 +1,6 @@
 @import '@fontsource-variable/geist';
 @import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
 
 :root {
   color-scheme: light;
@@ -67,3 +68,5 @@
     animation: none;
   }
 }
+
+.entry-sheet { margin-inline-start: auto; }

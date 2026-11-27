@@ -1,5 +1,8 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { EntryStore } from './entry-store';
+import { EntryDialog } from './entry-dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { EmptyState } from '../../shared/ui/empty-state';
 
@@ -26,11 +29,12 @@ type Lot = {
           <h1 class="mt-2 text-4xl font-semibold tracking-tight">Ingredientes e lotes</h1>
           <p class="mt-3 max-w-xl text-secondary">Encontre cada produto e confira primeiro o lote que vence antes.</p>
         </div>
-        <button type="button" class="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90">
+        <button type="button" (click)="openEntry()" class="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90">
           Registrar entrada
         </button>
       </div>
 
+      <p role="status" class="text-success">{{ notice() }}</p>
       <div class="mt-10 flex flex-col gap-3 sm:flex-row">
         <label class="flex min-h-12 flex-1 items-center gap-3 rounded-xl border border-line bg-surface px-4">
           <span aria-hidden="true" class="text-secondary">⌕</span>
@@ -80,7 +84,7 @@ type Lot = {
         <p class="mt-1 text-sm text-secondary">Ingredientes comuns para agilizar o primeiro cadastro.</p>
         <div class="mt-4 flex flex-wrap gap-2">
           @for (item of catalog; track item) {
-            <button type="button" (click)="search.setValue(item)" class="rounded-full border border-line bg-surface px-3 py-2 text-sm text-ink hover:border-accent hover:text-accent">{{ item }}</button>
+            <button type="button" (click)="openEntry(item)" class="rounded-full border border-line bg-surface px-3 py-2 text-sm text-ink hover:border-accent hover:text-accent">{{ item }}</button>
           }
         </div>
       </section>
@@ -94,7 +98,33 @@ export class EstoquePage {
   readonly selectedFilter = signal('all');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
-  readonly catalog = ['Farinha de trigo', 'Açúcar refinado', 'Fermento biológico', 'Chocolate em gotas', 'Leite integral'];
+  private readonly initialCatalog = ['Farinha de trigo', 'Açúcar refinado', 'Fermento biológico', 'Chocolate em gotas', 'Leite integral'];
+
+  private readonly dialog = inject(Dialog);
+  private readonly store = inject(EntryStore);
+  readonly notice = signal('');
+
+  get catalog(): string[] {
+    return [...new Set([...this.initialCatalog, ...this.store.entries().map(entry => entry.ingredient)])];
+  }
+
+  openEntry(initial = ''): void {
+    this.notice.set('');
+    const names = [...new Set([...this.catalog, ...this.lots.map(lot => lot.ingredient)])];
+    this.dialog.open<boolean>(EntryDialog, {
+      data: { initial, names },
+      ariaLabelledBy: 'entry-title',
+      width: '30rem',
+      maxWidth: '100vw',
+      panelClass: 'entry-sheet',
+    }).closed.subscribe(saved => {
+      if (saved) {
+        this.search.setValue('');
+        this.filter.setValue('all');
+        this.notice.set('Entrada registrada.');
+      }
+    });
+  }
 
   readonly lots: Lot[] = [
     { id: 'lot-2515-a', ingredient: 'Farinha de trigo', category: 'Farinhas', brand: 'Dona Benta', lot: '2515', expiresAt: '2026-12-08', quantity: 8, unit: 'kg' },
@@ -110,7 +140,7 @@ export class EstoquePage {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    return this.lots
+    return [...this.lots, ...this.store.entries()]
       .filter((lot) => {
         const searchable = `${lot.ingredient} ${lot.brand} ${lot.lot}`.toLocaleLowerCase('pt-BR');
         const expiry = new Date(`${lot.expiresAt}T00:00:00`);
