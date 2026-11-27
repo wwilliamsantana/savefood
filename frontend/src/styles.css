@@ -1,1 +1,69 @@
-/* You can add global styles to this file, and also import other style files */
+@import '@fontsource-variable/geist';
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  --background: #f7f7f3;
+  --surface: #fff;
+  --border: #d9ded8;
+  --text-primary: #17251e;
+  --text-secondary: #46584e;
+  --text-muted: #52645a;
+  --accent: #245944;
+  --on-accent: #fff;
+  --success: #246143;
+  --warning: #825214;
+  --danger: #a03036;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #141b17;
+  --surface: #1c2620;
+  --border: #45584c;
+  --text-primary: #f0f5ef;
+  --text-secondary: #c4d1c8;
+  --text-muted: #a4b6aa;
+  --accent: #9dd3b4;
+  --on-accent: #15281e;
+  --success: #a1d9b3;
+  --warning: #f2c47c;
+  --danger: #ffa6aa;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --color-canvas: var(--background);
+  --color-surface: var(--surface);
+  --color-line: var(--border);
+  --color-ink: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

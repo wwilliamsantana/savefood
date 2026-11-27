@@ -1,12 +1,19 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Theme } from './core/theme';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly title = signal('savefood');
+  protected readonly theme = inject(Theme);
+  protected readonly links = [
+    { path: '/estoque', label: 'Estoque' },
+    { path: '/separacao', label: 'Separação' },
+    { path: '/historico', label: 'Histórico' },
+  ];
 }
