@@ -72,11 +72,63 @@ export interface PickSheet {
   id: string;
   issued: string;
   confirmedAt?: string;
+  deletedAt?: string;
   lines: PickLine[];
 }
 
 @Injectable({ providedIn: 'root' })
 export class Stock {
+  private readonly lossKey = 'savefood.losses.v1';
+  private readonly lossRecords = signal(this.readLosses());
+  readonly losses = this.lossRecords.asReadonly();
+
+  private readLosses(): StockLoss[] {
+    return JSON.parse(localStorage.getItem(this.lossKey) ?? '[]');
+  }
+
+  async recordLoss(lot: Lot, quantity: number, date: string, reason: string): Promise<void> {
+    const save = () => {
+      this.store.refresh();
+      this.edits.set(this.readEdits());
+      const losses = this.readLosses();
+      this.lossRecords.set(losses);
+      const sheets = this.readSheets();
+      const current = this.available(sheets).find((item) => item.id === lot.id);
+      if (
+        !current ||
+        current.unit !== lot.unit ||
+        current.lot !== lot.lot ||
+        current.ingredient !== lot.ingredient ||
+        current.brand !== lot.brand
+      )
+        throw new Error('O lote mudou. Reabra o registro de perda.');
+      if (!Number.isFinite(quantity) || quantity <= 0 || Number(quantity.toFixed(3)) !== quantity)
+        throw new Error('Informe uma quantidade positiva com até três casas decimais.');
+      if (!date || date > new Date().toLocaleDateString('sv-SE') || !reason.trim())
+        throw new Error('Confira a data e o motivo da perda.');
+      if (quantity > current.quantity) {
+        const ids = sheets
+          .filter(
+            (sheet) => !sheet.confirmedAt && sheet.lines.some((line) => line.lot.id === lot.id),
+          )
+          .map((sheet) => sheet.id.slice(0, 8));
+        throw new Error(
+          'Quantidade acima do saldo disponível.' +
+            (ids.length ? ' Confira as reservas nas folhas: ' + ids.join(', ') : ''),
+        );
+      }
+
+      const next = [
+        { id: crypto.randomUUID(), lot: current, quantity, date, reason: reason.trim() },
+        ...losses,
+      ];
+      localStorage.setItem(this.lossKey, JSON.stringify(next));
+      this.lossRecords.set(next);
+    };
+
+    if (navigator.locks) await navigator.locks.request(this.key, save);
+    else save();
+  }
   private readonly editsKey = 'savefood.sample-edits.v1';
   private readonly edits = signal(this.readEdits());
 
@@ -88,10 +140,12 @@ export class Stock {
   private readonly key = 'savefood.pick-sheets.v1';
   private readonly saved = signal(this.readSheets());
   readonly sheets = this.saved.asReadonly();
+  readonly visibleSheets = computed(() => this.sheets().filter((sheet) => !sheet.deletedAt));
   readonly lots = computed(() => this.available(this.saved()));
 
   constructor() {
     window.addEventListener('storage', (event) => {
+      if (event.key === this.lossKey || event.key === null) this.lossRecords.set(this.readLosses());
       this.store.refresh();
       this.edits.set(this.readEdits());
 
@@ -105,6 +159,12 @@ export class Stock {
 
   private available(sheets: PickSheet[]): Lot[] {
     const reserved = new Map<string, number>();
+    for (const loss of this.lossRecords()) {
+      reserved.set(
+        loss.lot.id,
+        (reserved.get(loss.lot.id) ?? 0) + Math.round(loss.quantity * 1000),
+      );
+    }
 
     for (const sheet of sheets) {
       for (const { lot, take, withdrawn } of sheet.lines) {
@@ -134,6 +194,10 @@ export class Stock {
       this.store.refresh();
       this.edits.set(this.readEdits());
       const current = this.original(original.id);
+      const losses = this.readLosses().filter((loss) => loss.lot.id === original.id);
+      const lost = losses.reduce((sum, loss) => sum + Math.round(loss.quantity * 1000), 0);
+      if (lost && updated.unit !== original.unit)
+        throw new Error('Este lote possui perdas registradas nesta unidade.');
 
       if (JSON.stringify(current) !== JSON.stringify(original)) {
         throw new Error('O lote mudou em outra aba. Feche o painel e abra novamente.');
@@ -145,10 +209,13 @@ export class Stock {
 
       if (
         updated.quantity <
-        reserved.reduce((sum, line) => sum + Math.round((line.withdrawn ?? line.take) * 1000), 0) /
+        reserved.reduce(
+          (sum, line) => sum + Math.round((line.withdrawn ?? line.take) * 1000),
+          lost,
+        ) /
           1000
       ) {
-        throw new Error('A quantidade precisa cobrir as retiradas e reservas deste lote.');
+        throw new Error('A quantidade precisa cobrir as perdas, retiradas e reservas deste lote.');
       }
 
       if (
@@ -184,6 +251,7 @@ export class Stock {
       this.store.refresh();
       this.edits.set(this.readEdits());
       this.saved.set(sheets);
+      this.lossRecords.set(this.readLosses());
       const available = this.available(sheets);
       const today = new Date().toLocaleDateString('sv-SE');
 
@@ -210,6 +278,22 @@ export class Stock {
       this.persist([sheet, ...sheets]);
 
       return sheet.id;
+    });
+  }
+
+  async deleteConfirmed(id: string): Promise<void> {
+    await navigator.locks.request(this.key, () => {
+      const sheets = this.readSheets();
+      const sheet = sheets.find((item) => item.id === id);
+
+      if (!sheet?.confirmedAt) throw new Error('Confirme a retirada antes de excluir a folha.');
+      if (sheet.deletedAt) return;
+
+      this.persist(
+        sheets.map((item) =>
+          item.id === id ? { ...item, deletedAt: new Date().toISOString() } : item,
+        ),
+      );
     });
   }
 
@@ -261,4 +345,12 @@ export class Stock {
     localStorage.setItem(this.key, JSON.stringify(sheets));
     this.saved.set(sheets);
   }
+}
+
+interface StockLoss {
+  id: string;
+  lot: Lot;
+  quantity: number;
+  date: string;
+  reason: string;
 }

@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { EntryStore } from '../estoque/entry-store';
 import { Withdrawals } from './withdrawals';
+import { Stock } from '../estoque/stock';
 
 @Component({
   standalone: true,
@@ -24,7 +25,29 @@ import { Withdrawals } from './withdrawals';
         </button>
       }
     </div>
-    @if (active() === 'Retiradas') {
+    @if (active() === 'Perdas') {
+      <ul class="divide-y divide-line">
+        @for (loss of stock.losses(); track loss.id) {
+          <li class="grid gap-1 py-4">
+            <strong
+              >{{ loss.lot.ingredient }} · {{ loss.quantity | number: '1.0-3' : 'pt-BR' }}
+              {{ loss.lot.unit }}</strong
+            >
+            <p>
+              {{ loss.lot.brand }} · Lote {{ loss.lot.lot }} · {{ loss.date | date: 'dd/MM/yyyy' }}
+            </p>
+            <p class="text-secondary">{{ loss.reason }}</p>
+          </li>
+        } @empty {
+          <li>
+            <app-empty-state
+              title="Nenhuma perda registrada"
+              description="As perdas registradas no estoque aparecerão aqui."
+            />
+          </li>
+        }
+      </ul>
+    } @else if (active() === 'Retiradas') {
       <app-withdrawals />
     } @else if (entries().length) {
       <div class="flex flex-wrap gap-4">
@@ -115,8 +138,9 @@ import { Withdrawals } from './withdrawals';
   `,
 })
 export class HistoricoPage {
-  protected readonly kinds = ['Entradas', 'Retiradas'] as const;
-  protected readonly active = signal<'Entradas' | 'Retiradas'>('Entradas');
+  protected readonly stock = inject(Stock);
+  protected readonly kinds = ['Entradas', 'Retiradas', 'Perdas'] as const;
+  protected readonly active = signal<(typeof this.kinds)[number]>('Entradas');
   protected readonly entries = inject(EntryStore).entries;
   protected readonly selected = signal('');
   protected readonly period = signal('');

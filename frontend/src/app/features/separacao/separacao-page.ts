@@ -71,7 +71,7 @@ import { PickSheet, Stock } from '../estoque/stock';
       }
       <p role="status" class="my-3">{{ message() }}</p>
     </div>
-    @for (sheet of stock.sheets(); track sheet.id) {
+    @for (sheet of stock.visibleSheets(); track sheet.id) {
       <article
         class="my-6 rounded-xl border border-line bg-surface p-5 print:border-0"
         [class.print-hidden-sheet]="printing() !== sheet.id"
@@ -139,6 +139,14 @@ import { PickSheet, Stock } from '../estoque/stock';
                 Cancelar reserva
               </button>
             }
+          } @else {
+            <button
+              type="button"
+              class="rounded-xl px-4 py-2 text-danger"
+              (click)="deleteSheet(sheet.id)"
+            >
+              Excluir folha
+            </button>
           }
         </div>
       </article>
@@ -195,6 +203,22 @@ export class SeparacaoPage {
       );
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  async deleteSheet(id: string): Promise<void> {
+    if (
+      !window.confirm(
+        `Excluir a folha ${id.slice(0, 8)} da lista de separação? A retirada continuará no Histórico.`,
+      )
+    )
+      return;
+
+    try {
+      await this.stock.deleteConfirmed(id);
+      this.message.set('Folha excluída da lista de separação.');
+    } catch {
+      this.message.set('Não foi possível excluir a folha.');
     }
   }
 

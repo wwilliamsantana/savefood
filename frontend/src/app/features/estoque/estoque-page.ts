@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 
 import { EntryStore } from './entry-store';
 import { EntryDialog } from './entry-dialog';
+import { LossDialog } from './loss-dialog';
 
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
@@ -9,7 +10,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { EmptyState } from '../../shared/ui/empty-state';
 
-import { Stock } from './stock';
+import { Lot, Stock } from './stock';
 
 @Component({
   standalone: true,
@@ -99,6 +100,13 @@ import { Stock } from './stock';
               >
                 Editar
               </button>
+              <button
+                type="button"
+                class="justify-self-start rounded-xl px-3 py-2 text-danger hover:bg-surface"
+                (click)="openLoss(lot)"
+              >
+                Registrar perda
+              </button>
             </li>
           }
         </ul>
@@ -150,6 +158,19 @@ export class EstoquePage {
   private readonly store = inject(EntryStore);
   readonly notice = signal('');
 
+  openLoss(lot: Lot): void {
+    this.dialog
+      .open<boolean>(LossDialog, {
+        data: lot,
+        ariaLabelledBy: 'loss-title',
+        width: '28rem',
+        maxWidth: '95vw',
+      })
+      .closed.subscribe((saved) => {
+        if (saved) this.notice.set('Perda registrada. Saldo atualizado.');
+      });
+  }
+
   get catalog(): string[] {
     return [
       ...new Set([
@@ -192,6 +213,8 @@ export class EstoquePage {
     return this.stock
       .lots()
       .filter((lot) => {
+        if (lot.quantity <= 0) return false;
+
         const searchable = `${lot.ingredient} ${lot.brand} ${lot.lot}`.toLocaleLowerCase('pt-BR');
         const expiry = new Date(`${lot.expiresAt}T00:00:00`);
         const daysToExpiry = Math.ceil((expiry.getTime() - today.getTime()) / 86_400_000);
