@@ -23,6 +23,7 @@ export class EntryStore {
 
   private read(): StockEntry[] {
     const raw = localStorage.getItem(this.key);
+
     return raw ? JSON.parse(raw) : [];
   }
 
@@ -37,7 +38,7 @@ export class EntryStore {
   }
 
   update(entry: StockEntry): void {
-    const next = this.read().map(current => current.id === entry.id ? entry : current);
+    const next = this.read().map((current) => (current.id === entry.id ? entry : current));
     localStorage.setItem(this.key, JSON.stringify(next));
     this.records.set(next);
   }

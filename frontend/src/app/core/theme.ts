@@ -14,6 +14,7 @@ export class Theme {
   readonly preference = this.selection.asReadonly();
   readonly active = computed(() => {
     const preference = this.preference();
+
     return preference === 'system' ? this.system() : preference;
   });
 
@@ -31,6 +32,7 @@ export class Theme {
     if (value !== 'system' && value !== 'light' && value !== 'dark') return;
 
     this.selection.set(value);
+
     try {
       this.browser?.localStorage.setItem(key, value);
     } catch {
@@ -41,6 +43,7 @@ export class Theme {
   private readPreference(): Preference {
     try {
       const value = this.browser?.localStorage.getItem(key);
+
       return value === 'light' || value === 'dark' ? value : 'system';
     } catch {
       return 'system';

@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+
 import { EntryStore, StockEntry } from './entry-store';
 
 export type Lot = {
@@ -9,16 +10,62 @@ export type Lot = {
   lot: string;
   expiresAt: string;
   quantity: number;
-  unit: string; packageSize?: number;
+  unit: string;
+  packageSize?: number;
 };
 
 const samples: Lot[] = [
-    { id: 'lot-2515-a', ingredient: 'Farinha de trigo', category: 'Farinhas', brand: 'Dona Benta', lot: '2515', expiresAt: '2026-12-08', quantity: 8, unit: 'kg' },
-    { id: 'lot-2515-b', ingredient: 'Farinha de trigo', category: 'Farinhas', brand: 'Anaconda', lot: 'A9031', expiresAt: '2027-01-16', quantity: 25, unit: 'kg' },
-    { id: 'lot-4390', ingredient: 'Chocolate em gotas', category: 'Chocolates', brand: 'Sicao', lot: '4390', expiresAt: '2026-12-19', quantity: 6, unit: 'kg' },
-    { id: 'lot-8802', ingredient: 'Fermento biológico seco', category: 'Fermentos', brand: 'Fleischmann', lot: '8802', expiresAt: '2027-03-12', quantity: 1.5, unit: 'kg' },
-    { id: 'lot-2218', ingredient: 'Açúcar refinado', category: 'Açúcares', brand: 'União', lot: '2218', expiresAt: '2027-02-08', quantity: 15, unit: 'kg' },
-  ];
+  {
+    id: 'lot-2515-a',
+    ingredient: 'Farinha de trigo',
+    category: 'Farinhas',
+    brand: 'Dona Benta',
+    lot: '2515',
+    expiresAt: '2026-12-08',
+    quantity: 8,
+    unit: 'kg',
+  },
+  {
+    id: 'lot-2515-b',
+    ingredient: 'Farinha de trigo',
+    category: 'Farinhas',
+    brand: 'Anaconda',
+    lot: 'A9031',
+    expiresAt: '2027-01-16',
+    quantity: 25,
+    unit: 'kg',
+  },
+  {
+    id: 'lot-4390',
+    ingredient: 'Chocolate em gotas',
+    category: 'Chocolates',
+    brand: 'Sicao',
+    lot: '4390',
+    expiresAt: '2026-12-19',
+    quantity: 6,
+    unit: 'kg',
+  },
+  {
+    id: 'lot-8802',
+    ingredient: 'Fermento biológico seco',
+    category: 'Fermentos',
+    brand: 'Fleischmann',
+    lot: '8802',
+    expiresAt: '2027-03-12',
+    quantity: 1.5,
+    unit: 'kg',
+  },
+  {
+    id: 'lot-2218',
+    ingredient: 'Açúcar refinado',
+    category: 'Açúcares',
+    brand: 'União',
+    lot: '2218',
+    expiresAt: '2027-02-08',
+    quantity: 15,
+    unit: 'kg',
+  },
+];
 
 export type PickLine = { lot: Lot; take: number; withdrawn?: number };
 export interface PickSheet {
@@ -32,9 +79,11 @@ export interface PickSheet {
 export class Stock {
   private readonly editsKey = 'savefood.sample-edits.v1';
   private readonly edits = signal(this.readEdits());
+
   private readEdits(): Record<string, Lot> {
     return JSON.parse(localStorage.getItem(this.editsKey) ?? '{}');
   }
+
   private readonly store = inject(EntryStore);
   private readonly key = 'savefood.pick-sheets.v1';
   private readonly saved = signal(this.readSheets());
@@ -42,9 +91,10 @@ export class Stock {
   readonly lots = computed(() => this.available(this.saved()));
 
   constructor() {
-    window.addEventListener('storage', event => {
+    window.addEventListener('storage', (event) => {
       this.store.refresh();
       this.edits.set(this.readEdits());
+
       if (event.key === this.key || event.key === null) this.saved.set(this.readSheets());
     });
   }
@@ -55,18 +105,28 @@ export class Stock {
 
   private available(sheets: PickSheet[]): Lot[] {
     const reserved = new Map<string, number>();
+
     for (const sheet of sheets) {
       for (const { lot, take, withdrawn } of sheet.lines) {
         reserved.set(lot.id, (reserved.get(lot.id) ?? 0) + Math.round((withdrawn ?? take) * 1000));
       }
     }
-    return [...samples.map(sample => this.edits()[sample.id] ?? sample), ...this.store.entries()].map(lot => ({
-      ...lot, quantity: (Math.round(lot.quantity * 1000) - (reserved.get(lot.id) ?? 0)) / 1000,
+
+    return [
+      ...samples.map((sample) => this.edits()[sample.id] ?? sample),
+      ...this.store.entries(),
+    ].map((lot) => ({
+      ...lot,
+      quantity: (Math.round(lot.quantity * 1000) - (reserved.get(lot.id) ?? 0)) / 1000,
     }));
   }
 
   original(id: string): Lot | StockEntry | undefined {
-    return this.store.entries().find(entry => entry.id === id) ?? this.edits()[id] ?? samples.find(sample => sample.id === id);
+    return (
+      this.store.entries().find((entry) => entry.id === id) ??
+      this.edits()[id] ??
+      samples.find((sample) => sample.id === id)
+    );
   }
 
   async edit(original: Lot, updated: Lot): Promise<void> {
@@ -74,17 +134,34 @@ export class Stock {
       this.store.refresh();
       this.edits.set(this.readEdits());
       const current = this.original(original.id);
+
       if (JSON.stringify(current) !== JSON.stringify(original)) {
         throw new Error('O lote mudou em outra aba. Feche o painel e abra novamente.');
       }
-      const reserved = this.readSheets().flatMap(sheet => sheet.lines).filter(line => line.lot.id === original.id);
-      if (updated.quantity < reserved.reduce((sum, line) => sum + Math.round((line.withdrawn ?? line.take) * 1000), 0) / 1000) {
+
+      const reserved = this.readSheets()
+        .flatMap((sheet) => sheet.lines)
+        .filter((line) => line.lot.id === original.id);
+
+      if (
+        updated.quantity <
+        reserved.reduce((sum, line) => sum + Math.round((line.withdrawn ?? line.take) * 1000), 0) /
+          1000
+      ) {
         throw new Error('A quantidade precisa cobrir as retiradas e reservas deste lote.');
       }
-      if (reserved.some(line => line.withdrawn === undefined) && (
-          ['ingredient','brand','lot','expiresAt','unit','packageSize'].some(key => updated[key as keyof Lot] !== original[key as keyof Lot]))) {
-        throw new Error('Existe uma reserva para este lote. Preserve a identificação e a quantidade reservada ou cancele a reserva antes de editar.');
+
+      if (
+        reserved.some((line) => line.withdrawn === undefined) &&
+        ['ingredient', 'brand', 'lot', 'expiresAt', 'unit', 'packageSize'].some(
+          (key) => updated[key as keyof Lot] !== original[key as keyof Lot],
+        )
+      ) {
+        throw new Error(
+          'Existe uma reserva para este lote. Preserve a identificação e a quantidade reservada ou cancele a reserva antes de editar.',
+        );
       }
+
       if (current && 'receivedOn' in current) {
         this.store.update({ ...current, ...updated });
       } else {
@@ -93,6 +170,7 @@ export class Stock {
         this.edits.set(edits);
       }
     };
+
     if (navigator.locks) {
       await navigator.locks.request(this.key, save);
     } else {
@@ -108,14 +186,29 @@ export class Stock {
       this.saved.set(sheets);
       const available = this.available(sheets);
       const today = new Date().toLocaleDateString('sv-SE');
+
       for (const { lot, take } of lines) {
-        const current = available.find(item => item.id === lot.id);
-        if (!current || current.expiresAt !== lot.expiresAt || current.ingredient !== lot.ingredient || current.brand !== lot.brand || current.lot !== lot.lot || current.unit !== lot.unit || current.packageSize !== lot.packageSize || current.expiresAt < today || take <= 0 || take > current.quantity) {
+        const current = available.find((item) => item.id === lot.id);
+
+        if (
+          !current ||
+          current.expiresAt !== lot.expiresAt ||
+          current.ingredient !== lot.ingredient ||
+          current.brand !== lot.brand ||
+          current.lot !== lot.lot ||
+          current.unit !== lot.unit ||
+          current.packageSize !== lot.packageSize ||
+          current.expiresAt < today ||
+          take <= 0 ||
+          take > current.quantity
+        ) {
           throw new Error('O saldo ou a validade mudou. Confira a sugestão atualizada.');
         }
       }
+
       const sheet = { id: crypto.randomUUID(), issued: new Date().toISOString(), lines };
       this.persist([sheet, ...sheets]);
+
       return sheet.id;
     });
   }
@@ -123,28 +216,44 @@ export class Stock {
   async cancel(id: string): Promise<void> {
     await navigator.locks.request(this.key, () => {
       const sheets = this.readSheets();
-      if (sheets.find(sheet => sheet.id === id)?.confirmedAt) throw new Error('Folha já encerrada.');
-      this.persist(sheets.filter(sheet => sheet.id !== id));
+
+      if (sheets.find((sheet) => sheet.id === id)?.confirmedAt)
+        throw new Error('Folha já encerrada.');
+
+      this.persist(sheets.filter((sheet) => sheet.id !== id));
     });
   }
 
   async confirm(id: string, amounts: ReadonlyMap<string, number>): Promise<void> {
     await navigator.locks.request(this.key, () => {
       const sheets = this.readSheets();
-      const sheet = sheets.find(item => item.id === id);
+      const sheet = sheets.find((item) => item.id === id);
+
       if (!sheet || sheet.confirmedAt) throw new Error('Esta reserva já foi encerrada.');
+
       const today = new Date().toLocaleDateString('sv-SE');
-      const lines = sheet.lines.map(line => {
+      const lines = sheet.lines.map((line) => {
         const withdrawn = amounts.get(line.lot.id);
-        if (withdrawn === undefined || !Number.isFinite(withdrawn) || withdrawn < 0 ||
-            withdrawn > line.take || Number(withdrawn.toFixed(3)) !== withdrawn) {
-          throw new Error('Informe uma quantidade entre zero e a reserva de cada lote, com até três casas decimais.');
+
+        if (
+          withdrawn === undefined ||
+          !Number.isFinite(withdrawn) ||
+          withdrawn < 0 ||
+          withdrawn > line.take ||
+          Number(withdrawn.toFixed(3)) !== withdrawn
+        ) {
+          throw new Error(
+            'Informe uma quantidade entre zero e a reserva de cada lote, com até três casas decimais.',
+          );
         }
-        if (withdrawn > 0 && line.lot.expiresAt < today) throw new Error('Lote vencido. Informe zero para liberar a reserva desse lote.');
+
+        if (withdrawn > 0 && line.lot.expiresAt < today)
+          throw new Error('Lote vencido. Informe zero para liberar a reserva desse lote.');
+
         return { ...line, withdrawn };
       });
       const confirmed = { ...sheet, lines, confirmedAt: new Date().toISOString() };
-      this.persist(sheets.map(item => item.id === id ? confirmed : item));
+      this.persist(sheets.map((item) => (item.id === id ? confirmed : item)));
     });
   }
 

@@ -1,9 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
+
 import { EntryStore } from './entry-store';
 import { EntryDialog } from './entry-dialog';
+
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+
 import { EmptyState } from '../../shared/ui/empty-state';
 
 import { Stock } from './stock';
@@ -18,21 +21,35 @@ import { Stock } from './stock';
         <div>
           <p class="text-sm font-medium text-accent">Estoque</p>
           <h1 class="mt-2 text-4xl font-semibold tracking-tight">Ingredientes e lotes</h1>
-          <p class="mt-3 max-w-xl text-secondary">Encontre cada produto e confira primeiro o lote que vence antes.</p>
+          <p class="mt-3 max-w-xl text-secondary">
+            Encontre cada produto e confira primeiro o lote que vence antes.
+          </p>
         </div>
-        <button type="button" (click)="openEntry()" class="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90">
+        <button
+          type="button"
+          (click)="openEntry()"
+          class="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90"
+        >
           Registrar entrada
         </button>
       </div>
 
       <p role="status" class="text-success">{{ notice() }}</p>
       <div class="mt-10 flex flex-col gap-3 sm:flex-row">
-        <label class="flex min-h-12 flex-1 items-center gap-3 rounded-xl border border-line bg-surface px-4">
+        <label
+          class="flex min-h-12 flex-1 items-center gap-3 rounded-xl border border-line bg-surface px-4"
+        >
           <span aria-hidden="true" class="text-secondary">⌕</span>
           <span class="sr-only">Buscar ingrediente, marca ou lote</span>
-          <input [formControl]="search" placeholder="Buscar ingrediente, marca ou lote" class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted" />
+          <input
+            [formControl]="search"
+            placeholder="Buscar ingrediente, marca ou lote"
+            class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          />
         </label>
-        <label class="flex min-h-12 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm">
+        <label
+          class="flex min-h-12 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm"
+        >
           <span class="text-secondary">Validade</span>
           <select [formControl]="filter" class="min-h-10 bg-transparent text-ink outline-none">
             <option value="all">Todas</option>
@@ -43,9 +60,16 @@ import { Stock } from './stock';
       </div>
 
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-secondary" aria-live="polite">{{ visibleLots().length }} lotes disponíveis</p>
-        <button type="button" (click)="toggleSort()" class="min-h-11 rounded-lg px-3 text-sm text-secondary hover:bg-surface">
-          Vencimento {{ sortDirection() === 'asc' ? 'mais próximo primeiro' : 'mais distante primeiro' }}
+        <p class="text-sm text-secondary" aria-live="polite">
+          {{ visibleLots().length }} lotes disponíveis
+        </p>
+        <button
+          type="button"
+          (click)="toggleSort()"
+          class="min-h-11 rounded-lg px-3 text-sm text-secondary hover:bg-surface"
+        >
+          Vencimento
+          {{ sortDirection() === 'asc' ? 'mais próximo primeiro' : 'mais distante primeiro' }}
         </button>
       </div>
 
@@ -55,29 +79,52 @@ import { Stock } from './stock';
             <li class="grid gap-3 py-5 sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:items-center">
               <div class="min-w-0">
                 <p class="font-semibold tracking-tight">{{ lot.ingredient }}</p>
-                <p class="mt-1 text-sm text-secondary">{{ lot.brand }} · Lote {{ lot.lot }} · {{ lot.category }}</p>
+                <p class="mt-1 text-sm text-secondary">
+                  {{ lot.brand }} · Lote {{ lot.lot }} · {{ lot.category }}
+                </p>
               </div>
-              <p class="text-sm"><span class="text-muted">Saldo </span><strong>{{ lot.quantity }} {{ lot.unit }}</strong></p>
-              <p class="text-sm" [class]="expiryClass(lot.expiresAt)">
-                <span class="text-muted">Validade </span><strong>{{ lot.expiresAt | date:'dd/MM/yyyy':'':'pt-BR' }}</strong>
+              <p class="text-sm">
+                <span class="text-muted">Saldo </span
+                ><strong>{{ lot.quantity }} {{ lot.unit }}</strong>
               </p>
-              <button type="button" class="justify-self-start rounded-xl border border-line px-3 py-2 hover:bg-surface"
-                [attr.aria-label]="'Editar ' + lot.ingredient + ', lote ' + lot.lot" (click)="openEntry(lot.ingredient, lot.id)">Editar</button>
+              <p class="text-sm" [class]="expiryClass(lot.expiresAt)">
+                <span class="text-muted">Validade </span
+                ><strong>{{ lot.expiresAt | date: 'dd/MM/yyyy' : '' : 'pt-BR' }}</strong>
+              </p>
+              <button
+                type="button"
+                class="justify-self-start rounded-xl border border-line px-3 py-2 hover:bg-surface"
+                [attr.aria-label]="'Editar ' + lot.ingredient + ', lote ' + lot.lot"
+                (click)="openEntry(lot.ingredient, lot.id)"
+              >
+                Editar
+              </button>
             </li>
           }
         </ul>
       } @else {
         <div class="mt-4">
-          <app-empty-state title="Nenhum lote encontrado" description="Tente outro termo ou ajuste o filtro de validade." />
+          <app-empty-state
+            title="Nenhum lote encontrado"
+            description="Tente outro termo ou ajuste o filtro de validade."
+          />
         </div>
       }
 
       <section class="mt-12 border-t border-line pt-6">
         <h2 class="text-sm font-semibold">Sugestões do catálogo</h2>
-        <p class="mt-1 text-sm text-secondary">Ingredientes comuns para agilizar o primeiro cadastro.</p>
+        <p class="mt-1 text-sm text-secondary">
+          Ingredientes comuns para agilizar o primeiro cadastro.
+        </p>
         <div class="mt-4 flex flex-wrap gap-2">
           @for (item of catalog; track item) {
-            <button type="button" (click)="openEntry(item)" class="rounded-full border border-line bg-surface px-3 py-2 text-sm text-ink hover:border-accent hover:text-accent">{{ item }}</button>
+            <button
+              type="button"
+              (click)="openEntry(item)"
+              class="rounded-full border border-line bg-surface px-3 py-2 text-sm text-ink hover:border-accent hover:text-accent"
+            >
+              {{ item }}
+            </button>
           }
         </div>
       </section>
@@ -91,32 +138,47 @@ export class EstoquePage {
   readonly selectedFilter = signal('all');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
-  private readonly initialCatalog = ['Farinha de trigo', 'Açúcar refinado', 'Fermento biológico', 'Chocolate em gotas', 'Leite integral'];
+  private readonly initialCatalog = [
+    'Farinha de trigo',
+    'Açúcar refinado',
+    'Fermento biológico',
+    'Chocolate em gotas',
+    'Leite integral',
+  ];
 
   private readonly dialog = inject(Dialog);
   private readonly store = inject(EntryStore);
   readonly notice = signal('');
 
   get catalog(): string[] {
-    return [...new Set([...this.initialCatalog, ...this.store.entries().map(entry => entry.ingredient)])];
+    return [
+      ...new Set([
+        ...this.initialCatalog,
+        ...this.store.entries().map((entry) => entry.ingredient),
+      ]),
+    ];
   }
 
   openEntry(initial = '', id?: string): void {
     this.notice.set('');
-    const names = [...new Set([...this.catalog, ...this.stock.lots().map(lot => lot.ingredient)])];
-    this.dialog.open<boolean>(EntryDialog, {
-      data: { initial, names, original: id ? this.stock.original(id) : undefined },
-      ariaLabelledBy: 'entry-title',
-      width: '30rem',
-      maxWidth: '100vw',
-      panelClass: 'entry-sheet',
-    }).closed.subscribe(saved => {
-      if (saved) {
-        this.search.setValue('');
-        this.filter.setValue('all');
-        this.notice.set(id ? 'Lote atualizado.' : 'Entrada registrada.');
-      }
-    });
+    const names = [
+      ...new Set([...this.catalog, ...this.stock.lots().map((lot) => lot.ingredient)]),
+    ];
+    this.dialog
+      .open<boolean>(EntryDialog, {
+        data: { initial, names, original: id ? this.stock.original(id) : undefined },
+        ariaLabelledBy: 'entry-title',
+        width: '30rem',
+        maxWidth: '100vw',
+        panelClass: 'entry-sheet',
+      })
+      .closed.subscribe((saved) => {
+        if (saved) {
+          this.search.setValue('');
+          this.filter.setValue('all');
+          this.notice.set(id ? 'Lote atualizado.' : 'Entrada registrada.');
+        }
+      });
   }
 
   readonly stock = inject(Stock);
@@ -127,7 +189,8 @@ export class EstoquePage {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    return this.stock.lots()
+    return this.stock
+      .lots()
       .filter((lot) => {
         const searchable = `${lot.ingredient} ${lot.brand} ${lot.lot}`.toLocaleLowerCase('pt-BR');
         const expiry = new Date(`${lot.expiresAt}T00:00:00`);
@@ -136,10 +199,12 @@ export class EstoquePage {
           filter === 'all' ||
           (filter === 'soon' && daysToExpiry >= 0 && daysToExpiry <= 30) ||
           (filter === 'expired' && daysToExpiry < 0);
+
         return searchable.includes(query) && matchesExpiry;
       })
       .sort((a, b) => {
         const order = a.expiresAt.localeCompare(b.expiresAt);
+
         return this.sortDirection() === 'asc' ? order : -order;
       });
   });
@@ -154,9 +219,14 @@ export class EstoquePage {
   }
 
   expiryClass(date: string): string {
-    const days = Math.ceil((new Date(`${date}T00:00:00`).getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+    const days = Math.ceil(
+      (new Date(`${date}T00:00:00`).getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000,
+    );
+
     if (days < 0) return 'text-danger';
+
     if (days <= 30) return 'text-warning';
+
     return 'text-success';
   }
 }
