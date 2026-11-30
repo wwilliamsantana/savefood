@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
-import { Stock } from '../estoque/stock';
+import { PickSheet, Stock } from '../estoque/stock';
 
 @Component({
   standalone: true,
@@ -50,16 +50,33 @@ import { Stock } from '../estoque/stock';
         [class.print-hidden-sheet]="printing() !== sheet.id">
         <h2 class="text-xl font-semibold">Folha de separação · {{ sheet.id.slice(0, 8) }}</h2>
         <p class="text-sm text-secondary">Emitida em {{ sheet.issued | date:'dd/MM/yyyy HH:mm' }}</p>
+        @if (sheet.confirmedAt) { <p class="text-success">Retirada confirmada em {{ sheet.confirmedAt | date:'dd/MM/yyyy HH:mm' }}</p> }
         @for (row of sheet.lines; track row.lot.id) {
           <div class="my-4 border-t border-line pt-3">
             <strong>{{ row.lot.ingredient }} · {{ row.take.toLocaleString('pt-BR') }} {{ row.lot.unit }}</strong>
             <p>{{ row.lot.brand }} · Lote {{ row.lot.lot }} · Validade {{ row.lot.expiresAt | date:'dd/MM/yyyy' }}</p>
             @if (row.lot.packageSize) { <p>Embalagem de {{ row.lot.packageSize }} {{ row.lot.unit }}</p> }
+            @if (row.withdrawn !== undefined) {
+              <p>Retirado: {{ row.withdrawn.toLocaleString('pt-BR') }} {{ row.lot.unit }}</p>
+            } @else if (editing() === sheet.id) {
+              <label class="mt-2 grid gap-1 print:hidden">Quantidade retirada do lote {{ row.lot.lot }} ({{ row.lot.unit }})
+                <input #actual type="number" min="0" [max]="row.take" step="0.001" [value]="row.take"
+                  (input)="amounts.set(row.lot.id, actual.valueAsNumber)" class="rounded-xl border border-line bg-surface p-2">
+              </label>
+            }
           </div>
         }
         <div class="flex flex-wrap gap-4 print:hidden">
           <button class="rounded-xl border border-line px-4 py-2" (click)="print(sheet.id)">Imprimir folha</button>
-          <button class="rounded-xl px-4 py-2 text-secondary" (click)="cancel(sheet.id)">Cancelar reserva</button>
+          @if (!sheet.confirmedAt) {
+            @if (editing() === sheet.id) {
+              <button class="rounded-xl bg-accent px-4 py-2 text-on-accent" [disabled]="busy()" (click)="confirm(sheet.id)">Confirmar retirada</button>
+              <button (click)="editing.set('')">Voltar</button>
+            } @else {
+              <button class="rounded-xl bg-accent px-4 py-2 text-on-accent" (click)="review(sheet)">Conferir retirada</button>
+              <button class="rounded-xl px-4 py-2 text-secondary" (click)="cancel(sheet.id)">Cancelar reserva</button>
+            }
+          }
         </div>
       </article>
     }
@@ -70,6 +87,27 @@ export class SeparacaoPage {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly printing = signal('');
+  protected readonly editing = signal('');
+  protected amounts = new Map<string, number>();
+
+  review(sheet: PickSheet): void {
+    this.amounts = new Map(sheet.lines.map(line => [line.lot.id, line.take]));
+    this.editing.set(sheet.id);
+  }
+
+  async confirm(id: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.stock.confirm(id, this.amounts);
+      this.editing.set('');
+      this.message.set('Retirada registrada. Saldo atualizado.');
+    } catch (error) {
+      this.message.set(error instanceof Error ? error.message : 'Não foi possível confirmar a retirada.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   async issue(): Promise<void> {
     const result = this.suggestion();

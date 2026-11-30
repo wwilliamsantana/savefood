@@ -20,10 +20,11 @@ const samples: Lot[] = [
     { id: 'lot-2218', ingredient: 'Açúcar refinado', category: 'Açúcares', brand: 'União', lot: '2218', expiresAt: '2027-02-08', quantity: 15, unit: 'kg' },
   ];
 
-export type PickLine = { lot: Lot; take: number };
+export type PickLine = { lot: Lot; take: number; withdrawn?: number };
 export interface PickSheet {
   id: string;
   issued: string;
+  confirmedAt?: string;
   lines: PickLine[];
 }
 
@@ -55,8 +56,8 @@ export class Stock {
   private available(sheets: PickSheet[]): Lot[] {
     const reserved = new Map<string, number>();
     for (const sheet of sheets) {
-      for (const { lot, take } of sheet.lines) {
-        reserved.set(lot.id, (reserved.get(lot.id) ?? 0) + Math.round(take * 1000));
+      for (const { lot, take, withdrawn } of sheet.lines) {
+        reserved.set(lot.id, (reserved.get(lot.id) ?? 0) + Math.round((withdrawn ?? take) * 1000));
       }
     }
     return [...samples.map(sample => this.edits()[sample.id] ?? sample), ...this.store.entries()].map(lot => ({
@@ -77,7 +78,10 @@ export class Stock {
         throw new Error('O lote mudou em outra aba. Feche o painel e abra novamente.');
       }
       const reserved = this.readSheets().flatMap(sheet => sheet.lines).filter(line => line.lot.id === original.id);
-      if (reserved.length && (updated.quantity < reserved.reduce((sum, line) => sum + Math.round(line.take * 1000), 0) / 1000 ||
+      if (updated.quantity < reserved.reduce((sum, line) => sum + Math.round((line.withdrawn ?? line.take) * 1000), 0) / 1000) {
+        throw new Error('A quantidade precisa cobrir as retiradas e reservas deste lote.');
+      }
+      if (reserved.some(line => line.withdrawn === undefined) && (
           ['ingredient','brand','lot','expiresAt','unit','packageSize'].some(key => updated[key as keyof Lot] !== original[key as keyof Lot]))) {
         throw new Error('Existe uma reserva para este lote. Preserve a identificação e a quantidade reservada ou cancele a reserva antes de editar.');
       }
@@ -117,7 +121,31 @@ export class Stock {
   }
 
   async cancel(id: string): Promise<void> {
-    await navigator.locks.request(this.key, () => this.persist(this.readSheets().filter(sheet => sheet.id !== id)));
+    await navigator.locks.request(this.key, () => {
+      const sheets = this.readSheets();
+      if (sheets.find(sheet => sheet.id === id)?.confirmedAt) throw new Error('Folha já encerrada.');
+      this.persist(sheets.filter(sheet => sheet.id !== id));
+    });
+  }
+
+  async confirm(id: string, amounts: ReadonlyMap<string, number>): Promise<void> {
+    await navigator.locks.request(this.key, () => {
+      const sheets = this.readSheets();
+      const sheet = sheets.find(item => item.id === id);
+      if (!sheet || sheet.confirmedAt) throw new Error('Esta reserva já foi encerrada.');
+      const today = new Date().toLocaleDateString('sv-SE');
+      const lines = sheet.lines.map(line => {
+        const withdrawn = amounts.get(line.lot.id);
+        if (withdrawn === undefined || !Number.isFinite(withdrawn) || withdrawn < 0 ||
+            withdrawn > line.take || Number(withdrawn.toFixed(3)) !== withdrawn) {
+          throw new Error('Informe uma quantidade entre zero e a reserva de cada lote, com até três casas decimais.');
+        }
+        if (withdrawn > 0 && line.lot.expiresAt < today) throw new Error('Lote vencido. Informe zero para liberar a reserva desse lote.');
+        return { ...line, withdrawn };
+      });
+      const confirmed = { ...sheet, lines, confirmedAt: new Date().toISOString() };
+      this.persist(sheets.map(item => item.id === id ? confirmed : item));
+    });
   }
 
   private persist(sheets: PickSheet[]): void {
