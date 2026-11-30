@@ -52,7 +52,7 @@ import { Stock } from './stock';
       @if (visibleLots().length) {
         <ul class="mt-2 divide-y divide-line border-y border-line">
           @for (lot of visibleLots(); track lot.id) {
-            <li class="grid gap-3 py-5 sm:grid-cols-[minmax(0,1fr)_9rem_8rem] sm:items-center">
+            <li class="grid gap-3 py-5 sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:items-center">
               <div class="min-w-0">
                 <p class="font-semibold tracking-tight">{{ lot.ingredient }}</p>
                 <p class="mt-1 text-sm text-secondary">{{ lot.brand }} · Lote {{ lot.lot }} · {{ lot.category }}</p>
@@ -61,6 +61,8 @@ import { Stock } from './stock';
               <p class="text-sm" [class]="expiryClass(lot.expiresAt)">
                 <span class="text-muted">Validade </span><strong>{{ lot.expiresAt | date:'dd/MM/yyyy':'':'pt-BR' }}</strong>
               </p>
+              <button type="button" class="justify-self-start rounded-xl border border-line px-3 py-2 hover:bg-surface"
+                [attr.aria-label]="'Editar ' + lot.ingredient + ', lote ' + lot.lot" (click)="openEntry(lot.ingredient, lot.id)">Editar</button>
             </li>
           }
         </ul>
@@ -99,11 +101,11 @@ export class EstoquePage {
     return [...new Set([...this.initialCatalog, ...this.store.entries().map(entry => entry.ingredient)])];
   }
 
-  openEntry(initial = ''): void {
+  openEntry(initial = '', id?: string): void {
     this.notice.set('');
     const names = [...new Set([...this.catalog, ...this.stock.lots().map(lot => lot.ingredient)])];
     this.dialog.open<boolean>(EntryDialog, {
-      data: { initial, names },
+      data: { initial, names, original: id ? this.stock.original(id) : undefined },
       ariaLabelledBy: 'entry-title',
       width: '30rem',
       maxWidth: '100vw',
@@ -112,7 +114,7 @@ export class EstoquePage {
       if (saved) {
         this.search.setValue('');
         this.filter.setValue('all');
-        this.notice.set('Entrada registrada.');
+        this.notice.set(id ? 'Lote atualizado.' : 'Entrada registrada.');
       }
     });
   }

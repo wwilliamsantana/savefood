@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -9,6 +9,7 @@ import { Stock } from '../estoque/stock';
   imports: [ReactiveFormsModule, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="print:hidden">
     <h1 class="text-4xl font-semibold tracking-tight">Separação</h1>
     <p class="mt-3 text-secondary">Informe quanto precisa para conferir os lotes por validade.</p>
     <div class="my-8 grid gap-4 sm:grid-cols-2">
@@ -37,13 +38,68 @@ import { Stock } from '../estoque/stock';
         }
         @if (result.missing) {
           <p class="mt-4 text-warning">Faltam {{ result.missing.toLocaleString('pt-BR') }} {{ result.unit }} para atender ao pedido.</p>
+        } @else {
+          <button class="rounded-xl bg-accent px-4 py-3 text-on-accent" [disabled]="busy()" (click)="issue()">Emitir folha e reservar</button>
         }
       </section>
+    }
+    <p role="status" class="my-3">{{ message() }}</p>
+    </div>
+    @for (sheet of stock.sheets(); track sheet.id) {
+      <article class="my-6 rounded-xl border border-line bg-surface p-5 print:border-0"
+        [class.print-hidden-sheet]="printing() !== sheet.id">
+        <h2 class="text-xl font-semibold">Folha de separação · {{ sheet.id.slice(0, 8) }}</h2>
+        <p class="text-sm text-secondary">Emitida em {{ sheet.issued | date:'dd/MM/yyyy HH:mm' }}</p>
+        @for (row of sheet.lines; track row.lot.id) {
+          <div class="my-4 border-t border-line pt-3">
+            <strong>{{ row.lot.ingredient }} · {{ row.take.toLocaleString('pt-BR') }} {{ row.lot.unit }}</strong>
+            <p>{{ row.lot.brand }} · Lote {{ row.lot.lot }} · Validade {{ row.lot.expiresAt | date:'dd/MM/yyyy' }}</p>
+            @if (row.lot.packageSize) { <p>Embalagem de {{ row.lot.packageSize }} {{ row.lot.unit }}</p> }
+          </div>
+        }
+        <div class="flex flex-wrap gap-4 print:hidden">
+          <button class="rounded-xl border border-line px-4 py-2" (click)="print(sheet.id)">Imprimir folha</button>
+          <button class="rounded-xl px-4 py-2 text-secondary" (click)="cancel(sheet.id)">Cancelar reserva</button>
+        </div>
+      </article>
     }
   `,
 })
 export class SeparacaoPage {
-  private readonly stock = inject(Stock);
+  protected readonly stock = inject(Stock);
+  protected readonly busy = signal(false);
+  protected readonly message = signal('');
+  protected readonly printing = signal('');
+
+  async issue(): Promise<void> {
+    const result = this.suggestion();
+    if (this.busy() || !result?.rows.length || result.missing) return;
+    this.busy.set(true);
+    try {
+      await this.stock.issue(result.rows);
+      this.quantity.reset();
+      this.message.set('Folha emitida. Quantidades reservadas.');
+    } catch (error) {
+      this.message.set(error instanceof Error && error.message.startsWith('O saldo')
+        ? error.message : 'Não foi possível salvar a reserva neste navegador.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async cancel(id: string): Promise<void> {
+    try {
+      await this.stock.cancel(id);
+      this.message.set('Reserva cancelada. Quantidades liberadas.');
+    } catch {
+      this.message.set('Não foi possível cancelar a reserva.');
+    }
+  }
+
+  print(id: string): void {
+    this.printing.set(id);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  }
   readonly names = computed(() => [...new Set(this.stock.lots().map(lot => this.label(lot)))].sort());
   readonly ingredient = new FormControl('', { nonNullable: true });
   readonly quantity = new FormControl<number | null>(null);

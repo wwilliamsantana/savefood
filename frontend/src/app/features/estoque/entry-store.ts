@@ -31,4 +31,14 @@ export class EntryStore {
     localStorage.setItem(this.key, JSON.stringify(next));
     this.records.set(next);
   }
+
+  refresh(): void {
+    this.records.set(this.read());
+  }
+
+  update(entry: StockEntry): void {
+    const next = this.read().map(current => current.id === entry.id ? entry : current);
+    localStorage.setItem(this.key, JSON.stringify(next));
+    this.records.set(next);
+  }
 }

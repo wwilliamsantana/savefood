@@ -1,7 +1,7 @@
-import { computed, inject, Injectable } from '@angular/core';
-import { EntryStore } from './entry-store';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { EntryStore, StockEntry } from './entry-store';
 
-type Lot = {
+export type Lot = {
   id: string;
   ingredient: string;
   category: string;
@@ -20,8 +20,108 @@ const samples: Lot[] = [
     { id: 'lot-2218', ingredient: 'Açúcar refinado', category: 'Açúcares', brand: 'União', lot: '2218', expiresAt: '2027-02-08', quantity: 15, unit: 'kg' },
   ];
 
+export type PickLine = { lot: Lot; take: number };
+export interface PickSheet {
+  id: string;
+  issued: string;
+  lines: PickLine[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class Stock {
+  private readonly editsKey = 'savefood.sample-edits.v1';
+  private readonly edits = signal(this.readEdits());
+  private readEdits(): Record<string, Lot> {
+    return JSON.parse(localStorage.getItem(this.editsKey) ?? '{}');
+  }
   private readonly store = inject(EntryStore);
-  readonly lots = computed<Lot[]>(() => [...samples, ...this.store.entries()]);
+  private readonly key = 'savefood.pick-sheets.v1';
+  private readonly saved = signal(this.readSheets());
+  readonly sheets = this.saved.asReadonly();
+  readonly lots = computed(() => this.available(this.saved()));
+
+  constructor() {
+    window.addEventListener('storage', event => {
+      this.store.refresh();
+      this.edits.set(this.readEdits());
+      if (event.key === this.key || event.key === null) this.saved.set(this.readSheets());
+    });
+  }
+
+  private readSheets(): PickSheet[] {
+    return JSON.parse(localStorage.getItem(this.key) ?? '[]');
+  }
+
+  private available(sheets: PickSheet[]): Lot[] {
+    const reserved = new Map<string, number>();
+    for (const sheet of sheets) {
+      for (const { lot, take } of sheet.lines) {
+        reserved.set(lot.id, (reserved.get(lot.id) ?? 0) + Math.round(take * 1000));
+      }
+    }
+    return [...samples.map(sample => this.edits()[sample.id] ?? sample), ...this.store.entries()].map(lot => ({
+      ...lot, quantity: (Math.round(lot.quantity * 1000) - (reserved.get(lot.id) ?? 0)) / 1000,
+    }));
+  }
+
+  original(id: string): Lot | StockEntry | undefined {
+    return this.store.entries().find(entry => entry.id === id) ?? this.edits()[id] ?? samples.find(sample => sample.id === id);
+  }
+
+  async edit(original: Lot, updated: Lot): Promise<void> {
+    const save = () => {
+      this.store.refresh();
+      this.edits.set(this.readEdits());
+      const current = this.original(original.id);
+      if (JSON.stringify(current) !== JSON.stringify(original)) {
+        throw new Error('O lote mudou em outra aba. Feche o painel e abra novamente.');
+      }
+      const reserved = this.readSheets().flatMap(sheet => sheet.lines).filter(line => line.lot.id === original.id);
+      if (reserved.length && (updated.quantity < reserved.reduce((sum, line) => sum + Math.round(line.take * 1000), 0) / 1000 ||
+          ['ingredient','brand','lot','expiresAt','unit','packageSize'].some(key => updated[key as keyof Lot] !== original[key as keyof Lot]))) {
+        throw new Error('Existe uma reserva para este lote. Preserve a identificação e a quantidade reservada ou cancele a reserva antes de editar.');
+      }
+      if (current && 'receivedOn' in current) {
+        this.store.update({ ...current, ...updated });
+      } else {
+        const edits = { ...this.edits(), [updated.id]: updated };
+        localStorage.setItem(this.editsKey, JSON.stringify(edits));
+        this.edits.set(edits);
+      }
+    };
+    if (navigator.locks) {
+      await navigator.locks.request(this.key, save);
+    } else {
+      save();
+    }
+  }
+
+  async issue(lines: PickLine[]): Promise<string> {
+    return navigator.locks.request(this.key, () => {
+      const sheets = this.readSheets();
+      this.store.refresh();
+      this.edits.set(this.readEdits());
+      this.saved.set(sheets);
+      const available = this.available(sheets);
+      const today = new Date().toLocaleDateString('sv-SE');
+      for (const { lot, take } of lines) {
+        const current = available.find(item => item.id === lot.id);
+        if (!current || current.expiresAt !== lot.expiresAt || current.ingredient !== lot.ingredient || current.brand !== lot.brand || current.lot !== lot.lot || current.unit !== lot.unit || current.packageSize !== lot.packageSize || current.expiresAt < today || take <= 0 || take > current.quantity) {
+          throw new Error('O saldo ou a validade mudou. Confira a sugestão atualizada.');
+        }
+      }
+      const sheet = { id: crypto.randomUUID(), issued: new Date().toISOString(), lines };
+      this.persist([sheet, ...sheets]);
+      return sheet.id;
+    });
+  }
+
+  async cancel(id: string): Promise<void> {
+    await navigator.locks.request(this.key, () => this.persist(this.readSheets().filter(sheet => sheet.id !== id)));
+  }
+
+  private persist(sheets: PickSheet[]): void {
+    localStorage.setItem(this.key, JSON.stringify(sheets));
+    this.saved.set(sheets);
+  }
 }

@@ -70,3 +70,9 @@
 }
 
 .entry-sheet { margin-inline-start: auto; }
+
+@media print {
+  app-root > header, app-root > a, .print-hidden-sheet { display: none !important; }
+  body { background: white; color: black; }
+  article { break-inside: avoid; }
+}
