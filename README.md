@@ -2,6 +2,8 @@
 
 Criei o SaveFood para uma pessoa próxima que tem uma confeitaria. Queria facilitar algumas decisões que fazem parte do dia a dia da produção: qual pacote de farinha abrir primeiro, quanto chocolate separar para uma receita e quanto os ingredientes custam por fatia de bolo.
 
+[Experimentar o SaveFood](https://wwilliamsantana.github.io/savefood/estoque)
+
 ## Na rotina da confeitaria
 
 - **Estoque** — Quando uma compra chega, registre a marca, o lote, a validade, a quantidade e o preço. Durante a produção, consulte o saldo e registre eventuais perdas.
