@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 export interface StockEntry {
   id: string;
+  deletedAt?: string;
   ingredient: string;
   category: string;
   brand: string;

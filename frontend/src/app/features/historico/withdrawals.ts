@@ -1,8 +1,8 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 import { EmptyState } from '../../shared/ui/empty-state';
-import { Stock } from '../estoque/stock';
+import type { PickSheet } from '../estoque/stock';
 
 @Component({
   selector: 'app-withdrawals',
@@ -56,11 +56,10 @@ import { Stock } from '../estoque/stock';
   `,
 })
 export class Withdrawals {
-  private readonly stock = inject(Stock);
+  readonly sheets = input.required<PickSheet[]>();
   protected readonly query = signal('');
   protected readonly rows = computed(() =>
-    this.stock
-      .sheets()
+    this.sheets()
       .flatMap((sheet) => {
         const date = sheet.confirmedAt;
 

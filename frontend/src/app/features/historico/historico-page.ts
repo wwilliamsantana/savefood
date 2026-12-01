@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { EntryStore } from '../estoque/entry-store';
 import { Withdrawals } from './withdrawals';
+import { HistoryVisibility } from './history-visibility';
 import { Stock } from '../estoque/stock';
 
 @Component({
@@ -18,16 +19,26 @@ import { Stock } from '../estoque/stock';
         <button
           type="button"
           [attr.aria-pressed]="active() === kind"
-          (click)="active.set(kind)"
+          (click)="active.set(kind); feedback.set('')"
           class="rounded-xl border border-line px-4 py-2 hover:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
         >
           {{ kind }}
         </button>
       }
     </div>
+    @if (records().length) {
+      <button
+        type="button"
+        class="mb-4 rounded-xl px-3 py-2 text-sm text-danger hover:bg-surface"
+        (click)="clearHistory()"
+      >
+        Limpar histórico de {{ active().toLowerCase() }}
+      </button>
+    }
+    <p role="status" class="text-sm text-secondary">{{ feedback() }}</p>
     @if (active() === 'Perdas') {
       <ul class="divide-y divide-line">
-        @for (loss of stock.losses(); track loss.id) {
+        @for (loss of losses(); track loss.id) {
           <li class="grid gap-1 py-4">
             <strong
               >{{ loss.lot.ingredient }} · {{ loss.quantity | number: '1.0-3' : 'pt-BR' }}
@@ -48,7 +59,7 @@ import { Stock } from '../estoque/stock';
         }
       </ul>
     } @else if (active() === 'Retiradas') {
-      <app-withdrawals />
+      <app-withdrawals [sheets]="withdrawals()" />
     } @else if (entries().length) {
       <div class="flex flex-wrap gap-4">
         <label class="grid gap-1 text-sm"
@@ -141,7 +152,59 @@ export class HistoricoPage {
   protected readonly stock = inject(Stock);
   protected readonly kinds = ['Entradas', 'Retiradas', 'Perdas'] as const;
   protected readonly active = signal<(typeof this.kinds)[number]>('Entradas');
-  protected readonly entries = inject(EntryStore).entries;
+  private readonly store = inject(EntryStore);
+  private readonly visibility = inject(HistoryVisibility);
+  protected readonly feedback = signal('');
+  protected readonly entries = computed(() =>
+    this.visibility.visible('Entradas', this.store.entries()),
+  );
+  protected readonly losses = computed(() =>
+    this.visibility.visible('Perdas', this.stock.losses()),
+  );
+  protected readonly withdrawals = computed(() =>
+    this.visibility.visible(
+      'Retiradas',
+      this.stock
+        .sheets()
+        .filter(
+          (sheet) => sheet.confirmedAt && sheet.lines.some((line) => (line.withdrawn ?? 0) > 0),
+        ),
+    ),
+  );
+  protected readonly records = computed(() => {
+    switch (this.active()) {
+      case 'Entradas':
+        return this.entries();
+      case 'Retiradas':
+        return this.withdrawals();
+      case 'Perdas':
+        return this.losses();
+    }
+  });
+
+  protected async clearHistory(): Promise<void> {
+    const kind = this.active();
+    const ids = this.records().map((record) => record.id);
+    if (
+      !ids.length ||
+      !window.confirm(
+        `Limpar todo o histórico de ${kind.toLowerCase()}, incluindo registros fora dos filtros? O saldo dos lotes será preservado.`,
+      )
+    )
+      return;
+
+    try {
+      await this.visibility.hide(kind, ids);
+      if (kind === 'Entradas') {
+        this.selected.set('');
+        this.period.set('');
+      }
+      this.feedback.set(`Histórico de ${kind.toLowerCase()} limpo.`);
+    } catch {
+      this.feedback.set('Falha ao salvar a limpeza do histórico. Tente novamente.');
+    }
+  }
+
   protected readonly selected = signal('');
   protected readonly period = signal('');
   protected readonly months = computed(() =>

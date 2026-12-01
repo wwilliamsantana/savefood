@@ -36,6 +36,9 @@ import { Lot, Stock } from './stock';
       </div>
 
       <p role="status" class="text-success">{{ notice() }}</p>
+      @if (deleteError()) {
+        <p role="alert" class="text-danger">{{ deleteError() }}</p>
+      }
       <div class="mt-10 flex flex-col gap-3 sm:flex-row">
         <label
           class="flex min-h-12 flex-1 items-center gap-3 rounded-xl border border-line bg-surface px-4"
@@ -92,6 +95,7 @@ import { Lot, Stock } from './stock';
                 <span class="text-muted">Validade </span
                 ><strong>{{ lot.expiresAt | date: 'dd/MM/yyyy' : '' : 'pt-BR' }}</strong>
               </p>
+              <div class="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 class="justify-self-start rounded-xl border border-line px-3 py-2 hover:bg-surface"
@@ -107,6 +111,15 @@ import { Lot, Stock } from './stock';
               >
                 Registrar perda
               </button>
+              <button
+                type="button"
+                class="rounded-xl px-3 py-2 text-danger hover:bg-surface"
+                [attr.aria-label]="'Excluir ' + lot.ingredient + ', lote ' + lot.lot"
+                (click)="deleteLot(lot)"
+              >
+                Excluir
+              </button>
+              </div>
             </li>
           }
         </ul>
@@ -147,18 +160,29 @@ export class EstoquePage {
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
   private readonly initialCatalog = [
-    'Farinha de trigo',
-    'Açúcar refinado',
-    'Fermento biológico',
-    'Chocolate em gotas',
-    'Leite integral',
   ];
 
   private readonly dialog = inject(Dialog);
   private readonly store = inject(EntryStore);
   readonly notice = signal('');
+  readonly deleteError = signal('');
+
+  async deleteLot(lot: Lot): Promise<void> {
+    this.notice.set('');
+    this.deleteError.set('');
+
+    if (!window.confirm(`Excluir do estoque o lote ${lot.lot} de ${lot.ingredient} (${lot.brand})? O histórico será preservado.`)) return;
+
+    try {
+      await this.stock.deleteLot(lot.id);
+      this.notice.set(`Lote ${lot.lot} excluído do estoque.`);
+    } catch (error) {
+      this.deleteError.set(error instanceof Error ? error.message : 'Falha ao excluir o lote.');
+    }
+  }
 
   openLoss(lot: Lot): void {
+    this.deleteError.set('');
     this.dialog
       .open<boolean>(LossDialog, {
         data: lot,
@@ -181,6 +205,7 @@ export class EstoquePage {
   }
 
   openEntry(initial = '', id?: string): void {
+    this.deleteError.set('');
     this.notice.set('');
     const names = [
       ...new Set([...this.catalog, ...this.stock.lots().map((lot) => lot.ingredient)]),

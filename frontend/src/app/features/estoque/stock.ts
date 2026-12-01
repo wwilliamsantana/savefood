@@ -15,56 +15,7 @@ export type Lot = {
 };
 
 const samples: Lot[] = [
-  {
-    id: 'lot-2515-a',
-    ingredient: 'Farinha de trigo',
-    category: 'Farinhas',
-    brand: 'Dona Benta',
-    lot: '2515',
-    expiresAt: '2026-12-08',
-    quantity: 8,
-    unit: 'kg',
-  },
-  {
-    id: 'lot-2515-b',
-    ingredient: 'Farinha de trigo',
-    category: 'Farinhas',
-    brand: 'Anaconda',
-    lot: 'A9031',
-    expiresAt: '2027-01-16',
-    quantity: 25,
-    unit: 'kg',
-  },
-  {
-    id: 'lot-4390',
-    ingredient: 'Chocolate em gotas',
-    category: 'Chocolates',
-    brand: 'Sicao',
-    lot: '4390',
-    expiresAt: '2026-12-19',
-    quantity: 6,
-    unit: 'kg',
-  },
-  {
-    id: 'lot-8802',
-    ingredient: 'Fermento biológico seco',
-    category: 'Fermentos',
-    brand: 'Fleischmann',
-    lot: '8802',
-    expiresAt: '2027-03-12',
-    quantity: 1.5,
-    unit: 'kg',
-  },
-  {
-    id: 'lot-2218',
-    ingredient: 'Açúcar refinado',
-    category: 'Açúcares',
-    brand: 'União',
-    lot: '2218',
-    expiresAt: '2027-02-08',
-    quantity: 15,
-    unit: 'kg',
-  },
+
 ];
 
 export type PickLine = { lot: Lot; take: number; withdrawn?: number };
@@ -114,7 +65,7 @@ export class Stock {
           .map((sheet) => sheet.id.slice(0, 8));
         throw new Error(
           'Quantidade acima do saldo disponível.' +
-            (ids.length ? ' Confira as reservas nas folhas: ' + ids.join(', ') : ''),
+          (ids.length ? ' Confira as reservas nas folhas: ' + ids.join(', ') : ''),
         );
       }
 
@@ -174,7 +125,7 @@ export class Stock {
 
     return [
       ...samples.map((sample) => this.edits()[sample.id] ?? sample),
-      ...this.store.entries(),
+      ...this.store.entries().filter((entry) => !entry.deletedAt),
     ].map((lot) => ({
       ...lot,
       quantity: (Math.round(lot.quantity * 1000) - (reserved.get(lot.id) ?? 0)) / 1000,
@@ -183,10 +134,31 @@ export class Stock {
 
   original(id: string): Lot | StockEntry | undefined {
     return (
-      this.store.entries().find((entry) => entry.id === id) ??
+      this.store.entries().find((entry) => entry.id === id && !entry.deletedAt) ??
       this.edits()[id] ??
       samples.find((sample) => sample.id === id)
     );
+  }
+
+  async deleteLot(id: string): Promise<void> {
+    const remove = () => {
+      this.store.refresh();
+      const entry = this.store.entries().find((item) => item.id === id);
+      if (!entry || entry.deletedAt) throw new Error('O lote já saiu do estoque.');
+
+      const hasReservation = this.readSheets().some(
+        (sheet) => !sheet.confirmedAt && sheet.lines.some((line) => line.lot.id === id),
+      );
+
+      if (hasReservation) {
+        throw new Error('Confirme ou cancele a reserva deste lote antes de excluí-lo.');
+      }
+
+      this.store.update({ ...entry, deletedAt: new Date().toISOString() });
+    };
+
+    if (navigator.locks) await navigator.locks.request(this.key, remove);
+    else remove();
   }
 
   async edit(original: Lot, updated: Lot): Promise<void> {
@@ -213,7 +185,7 @@ export class Stock {
           (sum, line) => sum + Math.round((line.withdrawn ?? line.take) * 1000),
           lost,
         ) /
-          1000
+        1000
       ) {
         throw new Error('A quantidade precisa cobrir as perdas, retiradas e reservas deste lote.');
       }
