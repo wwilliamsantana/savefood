@@ -16,15 +16,14 @@ A aplicação funciona sem login. Os dados ficam no navegador de cada visitante,
 Com Node.js 26 e npm instalados, execute na raiz do repositório:
 
 ```sh
-cd frontend
 npm ci
 npm start
 ```
 
-Abra [localhost:4200](http://localhost:4200). Na pasta `frontend`, use `npm test -- --watch=false` para executar os testes ou `npm run build` para gerar a versão de produção.
+Abra [localhost:4200](http://localhost:4200). Use `npm test -- --watch=false` para executar os testes ou `npm run build` para gerar a versão de produção.
 
 ## Sobre o projeto
 
 O SaveFood foi desenvolvido com Angular, TypeScript e Tailwind CSS. Usa Signals para o estado da interface, Angular CDK nos diálogos e Vitest nos testes. A interface se adapta ao celular e oferece temas claro e escuro.
 
-A publicação está configurada para o GitHub Pages via GitHub Actions, a partir da branch `master`. [Configuração de publicação](.github/workflows/pages.yml) · [Organização do frontend](frontend/README.md)
+A publicação está configurada para o GitHub Pages via GitHub Actions, a partir da branch `master`. [Configuração de publicação](.github/workflows/pages.yml) · [Organização do frontend](DESENVOLVIMENTO.md)

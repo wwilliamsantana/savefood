@@ -4,7 +4,7 @@ Aplicação Angular standalone com TypeScript estrito. As telas iniciais são ca
 
 ## Executar no Windows
 
-Na pasta `frontend`:
+Na raiz do repositório:
 
 ```powershell
 npm.cmd ci
