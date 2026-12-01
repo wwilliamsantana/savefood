@@ -27,4 +27,4 @@ Abra http://localhost:4200. Use `npm.cmd run build` para compilar e `npm.cmd tes
 - `src/app/core/theme.ts` acompanha e guarda a preferência de tema.
 - `src/styles.css` conecta os tokens de tema às classes do Tailwind.
 - `src/app/shared/ui/` contém botão, estado vazio e skeleton.
-- `src/app/features/` contém as páginas iniciais de Estoque, Separação e Histórico.
+- `src/app/features/` reúne os módulos de Estoque, Separação, Receitas e Histórico.

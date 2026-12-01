@@ -19,5 +19,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/historico/historico-page').then((page) => page.HistoricoPage),
   },
+  {
+    path: 'receitas',
+    title: 'Receitas · SaveFood',
+    loadComponent: () =>
+      import('./features/receitas/receitas-page').then((page) => page.ReceitasPage),
+  },
   { path: '**', redirectTo: 'estoque' },
 ];

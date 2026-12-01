@@ -1,0 +1,100 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-4xl font-semibold tracking-tight">Receitas</h1>
+    <p class="mt-3 text-secondary">Consulte as fichas técnicas e o custo de cada porção.</p>
+  </div>
+  <button
+    type="button"
+    class="rounded-xl bg-accent px-4 py-3 text-on-accent hover:opacity-90"
+    (click)="edit()"
+  >
+    Nova receita
+  </button>
+</div>
+<p role="status" class="mt-3 text-sm text-secondary">{{ notice() }}</p>
+<input
+  #search
+  type="search"
+  aria-label="Buscar receita pelo nome"
+  placeholder="Buscar receita pelo nome"
+  [value]="query()"
+  (input)="query.set(search.value)"
+  class="my-6 w-full rounded-xl border border-line bg-surface px-4 py-3"
+/>
+@for (item of matches(); track item.recipe.id) {
+  @let recipe = item.recipe;
+  <article class="border-t border-line py-5">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-semibold">{{ recipe.name }}</h2>
+        <p class="text-sm text-secondary">
+          {{ recipe.ingredients.length }} ingrediente(s) · Rende {{ recipe.servings }}
+          {{ recipe.yieldUnit }}
+        </p>
+      </div>
+      <div>
+        <p class="font-semibold text-accent">{{ money(item.summary.total) }} no total</p>
+        <p class="text-sm text-secondary">{{ money(item.summary.perUnit) }} por unidade</p>
+      </div>
+    </div>
+    <div class="mt-3 flex flex-wrap gap-2 text-sm">
+      <button
+        type="button"
+        class="rounded-lg border border-line px-3 py-2 hover:border-accent"
+        [attr.aria-expanded]="expanded() === recipe.id"
+        (click)="expanded.set(expanded() === recipe.id ? '' : recipe.id)"
+      >
+        {{ expanded() === recipe.id ? 'Recolher' : 'Visualizar' }}
+      </button>
+      <button type="button" class="rounded-lg px-3 py-2 hover:bg-surface" (click)="edit(recipe)">
+        Editar
+      </button>
+      <button
+        type="button"
+        class="rounded-lg px-3 py-2 hover:bg-surface"
+        (click)="act(recipe, 'duplicate')"
+      >
+        Duplicar
+      </button>
+      <button
+        type="button"
+        class="rounded-lg px-3 py-2 text-danger hover:bg-surface"
+        (click)="act(recipe, 'remove')"
+      >
+        Excluir
+      </button>
+    </div>
+    @if (expanded() === recipe.id) {
+      <section class="mt-4 rounded-xl border border-line bg-surface p-4">
+        @if (recipe.description) {
+          <p class="mb-3 whitespace-pre-line">{{ recipe.description }}</p>
+        }
+        <ul class="divide-y divide-line">
+          @for (line of recipe.ingredients; track $index) {
+            <li class="py-2">
+              <strong>{{ line.name }}</strong> · {{ line.used }} {{ line.useUnit }} ·
+              {{ money(ingredientCost(line)) }}
+              <p class="text-sm text-secondary">
+                Compra: {{ line.purchased }} {{ line.purchaseUnit }} por R$
+                {{ line.price.replace('.', ',') }}
+              </p>
+            </li>
+          }
+        </ul>
+        <p class="mt-3 text-sm text-muted">
+          Criada em {{ recipe.createdAt | date: 'dd/MM/yyyy' }} · Atualizada em
+          {{ recipe.updatedAt | date: 'dd/MM/yyyy' }}
+        </p>
+      </section>
+    }
+  </article>
+} @empty {
+  <app-empty-state
+    [title]="query() ? 'Nenhuma receita encontrada' : 'Nenhuma receita cadastrada'"
+    [description]="
+      query()
+        ? 'Experimente outro nome.'
+        : 'Crie uma ficha técnica para calcular o custo dos ingredientes.'
+    "
+  />
+}

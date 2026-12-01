@@ -15,6 +15,7 @@ export class App {
   protected readonly links = [
     { path: '/estoque', label: 'Estoque' },
     { path: '/separacao', label: 'Separação' },
+    { path: '/receitas', label: 'Receitas' },
     { path: '/historico', label: 'Histórico' },
   ];
 }

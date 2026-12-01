@@ -20,6 +20,6 @@ describe('App', () => {
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('header')?.textContent).toContain('SaveFood');
-    expect(host.querySelectorAll('nav a')).toHaveLength(3);
+    expect(host.querySelectorAll('nav a')).toHaveLength(4);
   });
 });

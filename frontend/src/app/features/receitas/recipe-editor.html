@@ -1,0 +1,145 @@
+<h2 id="recipe-heading" class="mb-6 text-2xl font-semibold">
+  {{ original ? 'Editar receita' : 'Nova receita' }}
+</h2>
+<form [formGroup]="form" (ngSubmit)="save()" class="grid gap-6">
+  <label
+    >Nome da receita<input formControlName="name" required />
+    @if (invalid(form.controls.name)) {
+      <small>Informe o nome da receita.</small>
+    }
+  </label>
+  <label>Descrição (opcional)<textarea formControlName="description" rows="2"></textarea></label>
+  <div class="grid grid-cols-2 gap-3">
+    <label
+      >Rendimento<input inputmode="decimal" formControlName="servings" required />
+      @if (invalid(form.controls.servings)) {
+        <small>Informe um rendimento maior que zero.</small>
+      }
+    </label>
+    <label
+      >Unidade de rendimento<input formControlName="yieldUnit" list="yield-units" required />
+      @if (invalid(form.controls.yieldUnit)) {
+        <small>Informe a unidade do rendimento.</small>
+      }
+    </label>
+  </div>
+  <datalist id="yield-units">
+    <option value="porções"></option>
+    <option value="unidades"></option>
+    <option value="fatias"></option>
+  </datalist>
+  <datalist id="ingredient-names">
+    @for (name of suggestions(); track name) {
+      <option [value]="name"></option>
+    }
+  </datalist>
+  <section formArrayName="ingredients">
+    <h3 class="text-lg font-semibold">Ingredientes</h3>
+    <p class="mt-1 text-sm text-secondary">
+      Informe o tamanho e o preço da embalagem. Se 1 litro de leite custa R$ 6,00, usar 100 ml na
+      receita custa R$ 0,60.
+    </p>
+    @for (row of rows.controls; track row; let i = $index) {
+      <fieldset
+        [formGroupName]="i"
+        class="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-line p-3 lg:grid-cols-[2fr_1fr_.75fr_1fr_1fr_.75fr_1fr_auto] lg:items-start"
+      >
+        <legend class="px-1 text-sm text-secondary">Ingrediente {{ i + 1 }}</legend>
+        <label class="col-span-2 lg:col-span-1"
+          >Ingrediente<input formControlName="name" list="ingredient-names" required />
+          @if (invalid(row.controls.name)) {
+            <small>Informe o ingrediente.</small>
+          }
+        </label>
+        <label
+          >Quantidade na embalagem<input formControlName="purchased" inputmode="decimal" required />
+          @if (invalid(row.controls.purchased)) {
+            <small>Informe uma quantidade maior que zero.</small>
+          }
+        </label>
+        <label
+          >Medida da embalagem<select formControlName="purchaseUnit" (change)="adjustUnit(i)">
+            @for (unit of units; track unit) {
+              <option [value]="unit">{{ unit }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Preço da embalagem (R$)<input
+            formControlName="price"
+            inputmode="decimal"
+            placeholder="0,00"
+            (blur)="formatPrice(i)"
+            required
+          />
+          @if (invalid(row.controls.price)) {
+            <small>Informe um valor a partir de R$ 0,00, com até duas casas decimais.</small>
+          }
+        </label>
+        <label
+          >Quantidade na receita<input formControlName="used" inputmode="decimal" required />
+          @if (invalid(row.controls.used)) {
+            <small>Informe uma quantidade maior que zero.</small>
+          }
+        </label>
+        <label
+          >Medida na receita<select formControlName="useUnit">
+            @let available = compatible(row.controls.purchaseUnit.value);
+            @for (unit of recipeUnits; track unit) {
+              <option [value]="unit" [disabled]="!available.includes(unit)">{{ unit }}</option>
+            }
+          </select></label
+        >
+        <div class="text-sm">
+          Custo<strong class="block py-2 text-accent">{{
+            money(ingredientCost(row.getRawValue()))
+          }}</strong>
+        </div>
+        <button
+          type="button"
+          class="self-end rounded-xl p-2 text-sm text-danger hover:bg-canvas"
+          (click)="rows.removeAt(i)"
+          [attr.aria-label]="'Remover ingrediente ' + (i + 1)"
+        >
+          Remover
+        </button>
+      </fieldset>
+    } @empty {
+      <p class="mt-3 text-sm text-secondary">Adicione pelo menos um ingrediente para salvar.</p>
+    }
+    <button
+      type="button"
+      class="mt-3 rounded-xl border border-line px-4 py-2 hover:border-accent"
+      (click)="add()"
+    >
+      Adicionar ingrediente
+    </button>
+  </section>
+  <div class="rounded-xl bg-canvas p-4">
+    <p class="text-sm text-secondary">
+      {{ rows.length }} ingrediente(s) · Rendimento: {{ form.controls.servings.value || '—' }}
+      {{ form.controls.yieldUnit.value }}
+    </p>
+    <p class="mt-2">
+      Custo total <strong class="text-xl text-accent">{{ money(summary().total) }}</strong>
+    </p>
+    <p>
+      Custo por unidade <strong>{{ money(summary().perUnit) }}</strong>
+    </p>
+  </div>
+  @if (error()) {
+    <p role="alert" class="text-danger">{{ error() }}</p>
+  }
+  <div class="flex justify-end gap-3">
+    <button type="button" class="rounded-xl px-4 py-2 hover:bg-canvas" (click)="cancel()">
+      Cancelar
+    </button>
+    <button
+      type="submit"
+      class="rounded-xl bg-accent px-4 py-2 text-on-accent"
+      [disabled]="saving()"
+    >
+      Salvar receita
+    </button>
+  </div>
+</form>
