@@ -1,13 +1,13 @@
 # SaveFood
 
-O SaveFood é um projeto pessoal para quem cuida dos ingredientes de uma cozinha. Ele ajuda a decidir qual lote usar primeiro, acompanhar o que saiu do estoque e descobrir quanto custa preparar uma receita.
+Criei o SaveFood para uma pessoa próxima que tem uma confeitaria. Queria facilitar algumas decisões que fazem parte do dia a dia da produção: qual pacote de farinha abrir primeiro, quanto chocolate separar para uma receita e quanto os ingredientes custam por fatia de bolo.
 
-## O que dá para fazer
+## Na rotina da confeitaria
 
-- **Estoque** — Cadastre ingredientes por marca, lote, quantidade, validade e preço de compra. Consulte o saldo disponível, edite lotes e registre perdas.
-- **Separação** — Receba sugestões pelo critério *primeiro que vence, primeiro que sai*. Reserve as quantidades, imprima a folha de separação e confirme quanto foi retirado.
-- **Histórico** — Consulte entradas, retiradas e perdas. Filtre compras por ingrediente e mês ou encontre uma retirada pelo número do lote.
-- **Receitas** — Monte fichas técnicas independentes do estoque. Informe o preço e o tamanho da embalagem, a quantidade usada e o rendimento para calcular o custo total e por porção.
+- **Estoque** — Quando uma compra chega, registre a marca, o lote, a validade, a quantidade e o preço. Durante a produção, consulte o saldo e registre eventuais perdas.
+- **Separação** — Na hora de separar os ingredientes, o SaveFood sugere primeiro o lote que vence antes. Você pode reservar as quantidades, imprimir a folha e confirmar quanto retirou.
+- **Histórico** — Consulte as compras de um mês ou procure um lote para conferir suas retiradas. As perdas também ficam registradas.
+- **Receitas** — Monte uma ficha técnica mesmo com o estoque vazio. A partir do preço da embalagem, da quantidade usada e do rendimento, veja o custo dos ingredientes para a receita inteira e para cada porção.
 
 A aplicação funciona sem login. Os dados ficam no navegador de cada visitante, em `localStorage`. Limpar os dados do site também remove os registros salvos naquele navegador.
 
